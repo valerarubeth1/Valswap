@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>ValSwap — Beta</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#080b14;color:#fff;min-height:100vh;display:flex;flex-direction:column;align-items:center;overflow-x:hidden;padding:1rem 0.75rem 2rem;}
+.bg{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 20% 50%,rgba(99,102,241,.15) 0%,transparent 60%),radial-gradient(ellipse at 80% 20%,rgba(139,92,246,.12) 0%,transparent 50%),radial-gradient(ellipse at 60% 80%,rgba(59,130,246,.10) 0%,transparent 50%);}
+.grid{position:fixed;inset:0;z-index:0;background-image:linear-gradient(rgba(99,102,241,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(99,102,241,.04) 1px,transparent 1px);background-size:40px 40px;}
+.orb{position:fixed;border-radius:50%;filter:blur(80px);opacity:.4;animation:float 8s ease-in-out infinite;}
+.orb1{width:400px;height:400px;background:radial-gradient(circle,#6366f1,transparent);top:-100px;left:-100px;}
+.orb2{width:300px;height:300px;background:radial-gradient(circle,#8b5cf6,transparent);bottom:-50px;right:-50px;animation-delay:3s;}
+.orb3{width:200px;height:200px;background:radial-gradient(circle,#3b82f6,transparent);top:50%;left:50%;animation-delay:5s;}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1);}33%{transform:translate(20px,-20px) scale(1.05);}66%{transform:translate(-10px,10px) scale(.95);}}
+.wrapper{position:relative;z-index:1;width:100%;max-width:460px;padding-top:1rem;}
+
+/* Airdrop banner */
+.airdrop-banner{background:linear-gradient(135deg,rgba(99,102,241,.2),rgba(139,92,246,.15));border:1px solid rgba(139,92,246,.3);border-radius:14px;padding:10px 14px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.airdrop-left{display:flex;align-items:center;gap:10px;}
+.airdrop-icon{font-size:22px;}
+.airdrop-text{font-size:12px;color:#c4b5fd;line-height:1.5;}
+.airdrop-text strong{color:#fff;font-size:13px;display:block;}
+.beta-badge{background:rgba(99,102,241,.3);border:1px solid rgba(99,102,241,.4);border-radius:20px;padding:3px 10px;font-size:11px;color:#a78bfa;font-weight:600;white-space:nowrap;}
+
+/* Logo */
+.logo-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-icon{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#fff;box-shadow:0 0 20px rgba(99,102,241,.4);}
+.logo-name{font-size:20px;font-weight:700;background:linear-gradient(90deg,#a78bfa,#60a5fa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.logo-sub{font-size:11px;color:#6366f1;font-weight:500;}
+.network-badge{display:flex;align-items:center;gap:6px;background:rgba(99,102,241,.1);border:1px solid rgba(99,102,241,.2);border-radius:20px;padding:5px 10px;font-size:11px;color:#a78bfa;}
+.network-dot{width:6px;height:6px;border-radius:50%;background:#34d399;box-shadow:0 0 6px #34d399;}
+
+/* Points */
+.points-card{background:rgba(15,18,30,.85);border:1px solid rgba(245,158,11,.2);border-radius:16px;padding:12px 16px;margin-bottom:12px;display:none;}
+.points-card.show{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+.points-left{display:flex;align-items:center;gap:10px;}
+.points-icon{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#f97316);display:flex;align-items:center;justify-content:center;font-size:18px;}
+.points-label{font-size:11px;color:#9ca3af;}
+.points-value{font-size:24px;font-weight:700;color:#fbbf24;line-height:1;}
+.points-right{font-size:11px;color:#6b7280;text-align:right;line-height:1.6;}
+
+/* Stats */
+.stats-bar{display:flex;gap:6px;margin-bottom:12px;}
+.stat{flex:1;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:10px 10px;}
+.stat-label{font-size:10px;color:#6b7280;margin-bottom:3px;}
+.stat-value{font-size:13px;font-weight:600;color:#e5e7eb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+
+/* Pair selector */
+.pair-bar{display:flex;gap:5px;margin-bottom:12px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;}
+.pair-bar::-webkit-scrollbar{display:none;}
+.pair-pill{padding:7px 14px;font-size:13px;font-weight:600;border-radius:10px;border:1px solid rgba(255,255,255,.08);background:transparent;color:#9ca3af;cursor:pointer;white-space:nowrap;transition:all .2s;flex-shrink:0;}
+.pair-pill.active{background:rgba(99,102,241,.2);color:#a78bfa;border-color:rgba(99,102,241,.4);}
+
+/* Card */
+.card{background:rgba(15,18,30,.85);backdrop-filter:blur(20px);border:1px solid rgba(99,102,241,.15);border-radius:20px;padding:1.25rem;box-shadow:0 0 40px rgba(99,102,241,.08),inset 0 1px 0 rgba(255,255,255,.05);}
+.top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.wallet-btn{display:flex;align-items:center;gap:7px;background:rgba(99,102,241,.1);border:1px solid rgba(99,102,241,.25);border-radius:12px;padding:7px 12px;font-size:13px;color:#a78bfa;cursor:pointer;transition:all .2s;}
+.wallet-btn:hover{background:rgba(99,102,241,.2);}
+.wallet-dot{width:7px;height:7px;border-radius:50%;background:#555;transition:all .3s;}
+.wallet-dot.on{background:#34d399;box-shadow:0 0 8px #34d399;}
+
+/* Wallet modal */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;display:none;align-items:flex-end;justify-content:center;padding:0;}
+.modal-bg.show{display:flex;}
+.modal{background:#0f1220;border:1px solid rgba(99,102,241,.2);border-radius:20px 20px 0 0;padding:1.5rem;width:100%;max-width:460px;}
+@media(min-width:480px){.modal-bg{align-items:center;padding:1rem;}.modal{border-radius:20px;}}
+.modal h3{font-size:16px;font-weight:600;margin-bottom:4px;}
+.modal p{font-size:12px;color:#6b7280;margin-bottom:16px;}
+.wallet-option{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.02);cursor:pointer;margin-bottom:8px;transition:all .2s;}
+.wallet-option:hover{background:rgba(99,102,241,.1);border-color:rgba(99,102,241,.2);}
+.w-icon{font-size:24px;width:36px;text-align:center;}
+.w-name{font-size:14px;font-weight:500;}
+.w-desc{font-size:11px;color:#6b7280;}
+.modal-close{width:100%;padding:10px;margin-top:4px;border-radius:10px;border:1px solid rgba(255,255,255,.08);background:transparent;color:#6b7280;cursor:pointer;font-size:13px;}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;background:rgba(255,255,255,.03);border-radius:12px;padding:4px;margin-bottom:16px;}
+.tab-btn{flex:1;padding:8px;font-size:13px;font-weight:500;border-radius:9px;border:none;background:transparent;color:#6b7280;cursor:pointer;transition:all .2s;}
+.tab-btn.active{background:rgba(99,102,241,.2);color:#a78bfa;border:1px solid rgba(99,102,241,.3);}
+
+/* Token box */
+.tbox{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:14px;margin-bottom:6px;transition:border-color .2s;}
+.tbox:focus-within{border-color:rgba(99,102,241,.4);}
+.tbox-label{display:flex;justify-content:space-between;margin-bottom:8px;font-size:12px;color:#6b7280;}
+.tbox-row{display:flex;align-items:center;gap:10px;}
+.tbox input{flex:1;background:transparent;border:none;outline:none;font-size:22px;font-weight:600;color:#f9fafb;width:100%;}
+.tbox input::placeholder{color:#374151;}
+.token-pill{display:flex;align-items:center;gap:6px;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.2);border-radius:10px;padding:6px 12px;font-size:14px;font-weight:600;color:#c4b5fd;cursor:pointer;white-space:nowrap;transition:all .2s;}
+.token-pill:hover{background:rgba(99,102,241,.2);}
+
+/* Pct */
+.pct-row{display:flex;gap:5px;margin-top:10px;}
+.pct-btn{flex:1;padding:5px;font-size:12px;font-weight:500;border-radius:8px;border:1px solid rgba(99,102,241,.2);background:rgba(99,102,241,.06);color:#818cf8;cursor:pointer;transition:all .15s;}
+.pct-btn:hover{background:rgba(99,102,241,.15);}
+.pct-btn.max{background:rgba(99,102,241,.15);color:#a78bfa;border-color:rgba(99,102,241,.3);}
+
+/* Flip */
+.flip-wrap{display:flex;justify-content:center;margin:-2px 0;position:relative;z-index:2;}
+.flip-btn-inner{width:36px;height:36px;border-radius:10px;background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.25);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;transition:all .2s;color:#818cf8;}
+.flip-btn-inner:hover{background:rgba(99,102,241,.25);transform:rotate(180deg);}
+
+.pool-info{font-size:12px;color:#6b7280;margin:8px 0 10px;display:flex;gap:12px;flex-wrap:wrap;}
+.action-btn{width:100%;padding:14px;font-size:15px;font-weight:600;border-radius:14px;border:none;cursor:pointer;transition:all .2s;margin-top:4px;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;box-shadow:0 4px 20px rgba(99,102,241,.3);}
+.action-btn:hover{transform:translateY(-1px);box-shadow:0 6px 25px rgba(99,102,241,.4);}
+.action-btn.green{background:linear-gradient(135deg,#059669,#34d399);box-shadow:0 4px 20px rgba(52,211,153,.25);}
+.action-btn.red{background:linear-gradient(135deg,#dc2626,#f87171);box-shadow:0 4px 20px rgba(248,113,113,.25);}
+.action-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+.status-msg{font-size:13px;color:#9ca3af;text-align:center;margin-top:10px;min-height:20px;}
+.desc{font-size:13px;color:#6b7280;line-height:1.6;margin-bottom:14px;}
+.liq-tabs{display:flex;gap:6px;margin-bottom:14px;}
+.liq-tab{flex:1;padding:8px;font-size:13px;font-weight:500;border-radius:10px;border:1px solid rgba(255,255,255,.06);background:transparent;color:#6b7280;cursor:pointer;transition:all .2s;}
+.liq-tab.add-active{background:rgba(52,211,153,.1);color:#34d399;border-color:rgba(52,211,153,.25);}
+.liq-tab.rem-active{background:rgba(248,113,113,.1);color:#f87171;border-color:rgba(248,113,113,.25);}
+.liq-row{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:12px;margin-bottom:6px;}
+.liq-row label{font-size:12px;color:#6b7280;display:flex;justify-content:space-between;}
+.liq-row input{width:100%;background:transparent;border:none;outline:none;font-size:18px;font-weight:600;color:#f9fafb;margin-top:4px;}
+.preview-box{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.06);border-radius:12px;padding:12px;margin-bottom:12px;font-size:13px;color:#9ca3af;}
+.preview-box p.val{color:#e5e7eb;margin-top:4px;font-weight:500;}
+.plus-divider{text-align:center;color:#374151;font-size:20px;margin:2px 0 6px;}
+.footer{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:11px;color:#374151;}
+.footer a{color:#4b5563;text-decoration:none;}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:linear-gradient(135deg,#f59e0b,#f97316);color:#fff;border-radius:12px;padding:10px 20px;font-size:13px;font-weight:600;z-index:200;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+
+@media(max-width:480px){
+  .logo-name{font-size:17px;}
+  .tbox input{font-size:20px;}
+  .action-btn{padding:13px;font-size:14px;}
+  .orb1,.orb2,.orb3{display:none;}
+  .wrapper{padding-top:.5rem;}
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.pending{animation:pulse 1.5s infinite;}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="grid"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- Wallet modal -->
+<div class="modal-bg" id="wallet-modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3>Connect Wallet</h3>
+    <p>Choose your wallet to connect to ValSwap on Arc Testnet</p>
+    <div class="wallet-option" onclick="connectWith()">
+      <div class="w-icon">🐰</div>
+      <div><div class="w-name">Rabby Wallet</div><div class="w-desc">Recommended · Best UX</div></div>
+    </div>
+    <div class="wallet-option" onclick="connectWith()">
+      <div class="w-icon">🦊</div>
+      <div><div class="w-name">MetaMask</div><div class="w-desc">Browser extension</div></div>
+    </div>
+    <div class="wallet-option" onclick="connectWith()">
+      <div class="w-icon">🔵</div>
+      <div><div class="w-name">Coinbase Wallet</div><div class="w-desc">Browser extension</div></div>
+    </div>
+    <div class="wallet-option" onclick="connectWith()">
+      <div class="w-icon">👻</div>
+      <div><div class="w-name">Phantom</div><div class="w-desc">EVM support</div></div>
+    </div>
+    <button class="modal-close" onclick="closeModal()">Cancel</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="wrapper">
+
+  <!-- Airdrop banner -->
+  <div class="airdrop-banner">
+    <div class="airdrop-left">
+      <div class="airdrop-icon">🪂</div>
+      <div class="airdrop-text">
+        <strong>Airdrop Coming Soon</strong>
+        Swap now to earn points · Season 1 is live
+      </div>
+    </div>
+    <div class="beta-badge">BETA</div>
+  </div>
+
+  <!-- Logo -->
+  <div class="logo-bar">
+    <div class="logo">
+      <div class="logo-icon">V</div>
+      <div>
+        <div class="logo-name">ValSwap</div>
+        <div class="logo-sub">by valerarub.eth · Arc Testnet</div>
+      </div>
+    </div>
+    <div class="network-badge"><div class="network-dot"></div>Arc Testnet</div>
+  </div>
+
+  <!-- Points -->
+  <div class="points-card" id="points-card">
+    <div class="points-left">
+      <div class="points-icon">⭐</div>
+      <div>
+        <div class="points-label">Your Points</div>
+        <div class="points-value" id="points-display">0</div>
+      </div>
+    </div>
+    <div class="points-right">
+      +10 pts per swap<br>
+      +1 pt per $1 volume<br>
+      +20 pts for liquidity<br>
+      <span style="color:#f59e0b;font-weight:600;">🪂 Airdrop eligible</span>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat"><div class="stat-label" id="stat-label-att">Pool Token</div><div class="stat-value" id="stat-att">—</div></div>
+    <div class="stat"><div class="stat-label">Pool USDC</div><div class="stat-value" id="stat-usdc">—</div></div>
+    <div class="stat"><div class="stat-label">Price</div><div class="stat-value" id="stat-price">—</div></div>
+  </div>
+
+  <!-- Pair selector -->
+  <div class="pair-bar">
+    <button class="pair-pill active" id="pill-ATT"  onclick="switchPair('ATT')">ATT</button>
+    <button class="pair-pill" id="pill-PUMP" onclick="switchPair('PUMP')">🚀 PUMP</button>
+    <button class="pair-pill" id="pill-WETH" onclick="switchPair('WETH')">⟠ WETH</button>
+    <button class="pair-pill" id="pill-USDT" onclick="switchPair('USDT')">💵 USDT</button>
+    <button class="pair-pill" id="pill-WBTC" onclick="switchPair('WBTC')">₿ WBTC</button>
+  </div>
+
+  <!-- Card -->
+  <div class="card">
+    <div class="top-bar">
+      <div style="font-size:13px;font-weight:600;color:#9ca3af;" id="pair-label">ATT / USDC</div>
+      <button class="wallet-btn" id="connect-btn" onclick="openModal()">
+        <div class="wallet-dot" id="dot"></div>
+        <span id="btn-label">Connect Wallet</span>
+      </button>
+    </div>
+    <div style="font-size:11px;color:#6b7280;margin-bottom:14px;display:none;" id="addr"></div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-swap" onclick="setTab('swap')">⇄ Swap</button>
+      <button class="tab-btn" id="tab-liq" onclick="setTab('liq')">◈ Liquidity</button>
+    </div>
+
+    <!-- SWAP -->
+    <div id="panel-swap">
+      <div class="tbox">
+        <div class="tbox-label"><span>You pay</span><span id="bal-from"></span></div>
+        <div class="tbox-row">
+          <input type="number" id="amount-in" placeholder="0.0" oninput="calcOut()" inputmode="decimal"/>
+          <div class="token-pill" onclick="flipTokens()"><span id="from-label">ATT</span><span style="color:#6b7280;font-size:11px;">▾</span></div>
+        </div>
+        <div class="pct-row">
+          <button class="pct-btn" onclick="setPct(25)">25%</button>
+          <button class="pct-btn" onclick="setPct(50)">50%</button>
+          <button class="pct-btn" onclick="setPct(75)">75%</button>
+          <button class="pct-btn max" onclick="setPct(100)">MAX</button>
+        </div>
+      </div>
+      <div class="flip-wrap"><div class="flip-btn-inner" onclick="flipTokens()">⇅</div></div>
+      <div class="tbox" style="margin-top:6px;">
+        <div class="tbox-label"><span>You receive</span><span id="bal-to"></span></div>
+        <div class="tbox-row">
+          <input type="number" id="amount-out" placeholder="0.0" readonly inputmode="decimal"/>
+          <div class="token-pill" style="cursor:default;"><span id="to-label">USDC</span></div>
+        </div>
+      </div>
+      <div class="pool-info"><span>🔥 Fee: 0.3%</span><span id="pool-rate">Connect wallet</span></div>
+      <button class="action-btn" id="swap-btn" onclick="doSwap()">Swap</button>
+      <p class="status-msg" id="swap-status"></p>
+    </div>
+
+    <!-- LIQUIDITY -->
+    <div id="panel-liq" style="display:none;">
+      <div class="liq-tabs">
+        <button class="liq-tab add-active" id="liq-tab-add" onclick="setLiqTab('add')">+ Add</button>
+        <button class="liq-tab" id="liq-tab-remove" onclick="setLiqTab('remove')">− Remove</button>
+      </div>
+      <div id="liq-panel-add">
+        <p class="desc">Enter one amount — the other calculates automatically.</p>
+        <div class="liq-row">
+          <label><span id="liq-tok-label">ATT</span><span id="liq-bal-att"></span></label>
+          <input type="number" id="liq-att" placeholder="0.0" oninput="calcLiqFromATT()" inputmode="decimal"/>
+        </div>
+        <div class="plus-divider">+</div>
+        <div class="liq-row" style="margin-bottom:8px;">
+          <label><span>USDC</span><span id="liq-bal-usdc"></span></label>
+          <input type="number" id="liq-usdc" placeholder="0.0" oninput="calcLiqFromUSDC()" inputmode="decimal"/>
+        </div>
+        <p id="liq-rate" style="font-size:12px;color:#6b7280;margin-bottom:12px;text-align:center;"></p>
+        <button class="action-btn green" onclick="doAddLiquidity()">Add Liquidity</button>
+      </div>
+      <div id="liq-panel-remove" style="display:none;">
+        <p class="desc">Withdraw your share of the pool.</p>
+        <div class="liq-row" style="margin-bottom:10px;">
+          <label><span>LP Tokens</span><span id="liq-bal-lp"></span></label>
+          <input type="number" id="liq-remove-amt" placeholder="0.0" oninput="calcRemove()" inputmode="decimal"/>
+          <div class="pct-row" style="margin-top:8px;">
+            <button class="pct-btn" onclick="setRemovePct(25)">25%</button>
+            <button class="pct-btn" onclick="setRemovePct(50)">50%</button>
+            <button class="pct-btn" onclick="setRemovePct(75)">75%</button>
+            <button class="pct-btn max" onclick="setRemovePct(100)">MAX</button>
+          </div>
+        </div>
+        <div class="preview-box" id="remove-preview" style="display:none;">
+          <div>You will receive approximately:</div>
+          <p class="val" id="remove-att-out"></p>
+          <p class="val" id="remove-usdc-out"></p>
+        </div>
+        <button class="action-btn red" onclick="doRemoveLiquidity()">Remove Liquidity</button>
+      </div>
+      <p class="status-msg" id="liq-status"></p>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>ValSwap Beta · Arc Testnet</span>
+    <span><a href="https://testnet.arcscan.app" target="_blank">Explorer ↗</a></span>
+    <span><a href="https://docs.arc.network" target="_blank">Docs ↗</a></span>
+  </div>
+</div>
+
+<script>
+const USDC_ADDR="0x3600000000000000000000000000000000000000";
+const ARC_CHAIN={chainId:"0x4CFC52",chainName:"Arc Network Testnet",nativeCurrency:{name:"USDC",symbol:"USDC",decimals:6},rpcUrls:["https://rpc.arc.network"],blockExplorerUrls:["https://testnet.arcscan.app"]};
+const PAIRS={
+  ATT: {name:"ATT", token:"0xa89744804540B1233BAB54965EdA84dc89Dae44c",pool:"0x7cD608Be205FcbEe62955F46666deD4c753136A5",decimals:18},
+  PUMP:{name:"PUMP",token:"0x020891913849DFB5eC0538b5ba65528f2Cb2e581",pool:"0x01d936D1a0a31DBF98F9C86E02a8856c910881fe",decimals:18},
+  WETH:{name:"WETH",token:"0xb0ca5Ed651A6a9C75D6d69E473F60C322838031f",pool:"0x1c91295D0f0976Fa627F77DF05647c8299fe779B",decimals:18},
+  USDT:{name:"USDT",token:"0x4cA3E91DCCBF48526D515657a9375e4ef5bCE7ff",pool:"0x27DCA86E3B28CD036E3d0ce3313DE7C7Fb2DAF11",decimals:6},
+  WBTC:{name:"WBTC",token:"0x2c042D744f8AF93E07672b1316D20A72d25ccf7f",pool:"0xe7ef1ff74650ADb7A49EFA7593e392fd1EDD5E8c",decimals:8},
+};
+const ERC20_ABI=["function approve(address,uint256) returns (bool)","function allowance(address,address) view returns (uint256)","function balanceOf(address) view returns (uint256)"];
+const POOL_ABI=["function swapATTforUSDC(uint256) returns (uint256)","function swapUSDCforATT(uint256) returns (uint256)","function addLiquidity(uint256,uint256) returns (uint256)","function removeLiquidity(uint256) returns (uint256,uint256)","function getAmountOut(uint256,uint256,uint256) view returns (uint256)","function reserveATT() view returns (uint256)","function reserveUSDC() view returns (uint256)","function balanceOf(address) view returns (uint256)","function totalSupply() view returns (uint256)"];
+
+let provider,signer,userAddr,currentPair=PAIRS.ATT,directionATTtoUSDC=true;
+let cachedReserveATT=0n,cachedReserveUSDC=0n,cachedLPBalance=0n;
+
+// Points
+function getPoints(a){try{return parseInt(localStorage.getItem('vpts_'+(a||'').toLowerCase())||'0');}catch(e){return 0;}}
+function addPoints(a,p){try{const c=getPoints(a);localStorage.setItem('vpts_'+(a||'').toLowerCase(),c+p);updatePointsUI();showToast('+'+p+' pts earned! 🌟');}catch(e){}}
+function updatePointsUI(){if(!userAddr)return;document.getElementById('points-display').textContent=getPoints(userAddr).toLocaleString();document.getElementById('points-card').classList.add('show');}
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500);}
+
+// Modal
+function openModal(){if(userAddr)return;document.getElementById('wallet-modal').classList.add('show');}
+function closeModal(){document.getElementById('wallet-modal').classList.remove('show');}
+
+async function connectWith(){
+  closeModal();
+  if(!window.ethereum){alert("No wallet detected. Please install Rabby or MetaMask in this browser.");return;}
+  try{
+    await window.ethereum.request({method:"eth_requestAccounts"});
+    provider=new ethers.BrowserProvider(window.ethereum);
+    signer=await provider.getSigner();
+    userAddr=await signer.getAddress();
+    document.getElementById('dot').classList.add('on');
+    document.getElementById('btn-label').textContent=userAddr.slice(0,6)+'...'+userAddr.slice(-4);
+    document.getElementById('addr').style.display='block';
+    document.getElementById('addr').textContent='✓ '+userAddr;
+    updatePointsUI();loadBalances();await updateReserves();
+  }catch(e){alert("Error: "+e.message);}
+}
+
+function switchPair(k){
+  currentPair=PAIRS[k];directionATTtoUSDC=true;
+  document.getElementById('from-label').textContent=currentPair.name;
+  document.getElementById('to-label').textContent='USDC';
+  document.getElementById('amount-in').value='';document.getElementById('amount-out').value='';
+  document.getElementById('pair-label').textContent=currentPair.name+' / USDC';
+  document.getElementById('liq-tok-label').textContent=currentPair.name;
+  document.getElementById('liq-att').value='';
+  document.getElementById('liq-usdc').value='';
+  document.getElementById('liq-rate').textContent='';
+  document.querySelectorAll('.pair-pill').forEach(p=>p.classList.remove('active'));
+  document.getElementById('pill-'+k).classList.add('active');
+  cachedReserveATT=0n;cachedReserveUSDC=0n;cachedLPBalance=0n;
+  updateReserves();loadBalances();updateLiqBalances();
+}
+
+async function updateReserves(){
+  if(!provider)return;
+  try{
+    const pool=new ethers.Contract(currentPair.pool,POOL_ABI,provider);
+    cachedReserveATT=await pool.reserveATT();cachedReserveUSDC=await pool.reserveUSDC();
+    const af=parseFloat(ethers.formatUnits(cachedReserveATT,currentPair.decimals));
+    const uf=parseFloat(ethers.formatUnits(cachedReserveUSDC,6));
+    document.getElementById('stat-label-att').textContent='Pool '+currentPair.name;
+    document.getElementById('stat-att').textContent=af>0?af.toLocaleString(undefined,{maximumFractionDigits:2}):'—';
+    document.getElementById('stat-usdc').textContent=uf>0?uf.toLocaleString(undefined,{maximumFractionDigits:2}):'—';
+    if(af>0){const p=uf/af;document.getElementById('stat-price').textContent='$'+p.toFixed(6);document.getElementById('pool-rate').textContent=`1 ${currentPair.name} = $${p.toFixed(6)}`;}
+    else{document.getElementById('stat-price').textContent='—';document.getElementById('pool-rate').textContent='Pool is empty';}
+  }catch(e){}
+}
+
+async function loadBalances(){
+  if(!signer)return;
+  try{
+    const tok=new ethers.Contract(currentPair.token,ERC20_ABI,provider);
+    const usdc=new ethers.Contract(USDC_ADDR,ERC20_ABI,provider);
+    const tb=await tok.balanceOf(userAddr),ub=await usdc.balanceOf(userAddr);
+    const tf=parseFloat(ethers.formatUnits(tb,currentPair.decimals)).toLocaleString(undefined,{maximumFractionDigits:4});
+    const uf=parseFloat(ethers.formatUnits(ub,6)).toLocaleString(undefined,{maximumFractionDigits:2});
+    document.getElementById('bal-from').textContent='Bal: '+(directionATTtoUSDC?tf+' '+currentPair.name:uf+' USDC');
+    document.getElementById('bal-to').textContent='Bal: '+(directionATTtoUSDC?uf+' USDC':tf+' '+currentPair.name);
+  }catch(e){}
+}
+
+function flipTokens(){
+  directionATTtoUSDC=!directionATTtoUSDC;
+  document.getElementById('from-label').textContent=directionATTtoUSDC?currentPair.name:'USDC';
+  document.getElementById('to-label').textContent=directionATTtoUSDC?'USDC':currentPair.name;
+  document.getElementById('amount-in').value='';document.getElementById('amount-out').value='';
+  loadBalances();
+}
+
+async function setPct(p){
+  if(!signer)return;
+  try{
+    const addr=directionATTtoUSDC?currentPair.token:USDC_ADDR;
+    const dec=directionATTtoUSDC?currentPair.decimals:6;
+    const c=new ethers.Contract(addr,ERC20_ABI,provider);
+    const bal=await c.balanceOf(userAddr);
+    const amt=bal*BigInt(p)/100n;
+    document.getElementById('amount-in').value=parseFloat(ethers.formatUnits(amt,dec)).toFixed(4);
+    calcOut();
+  }catch(e){}
+}
+
+async function calcOut(){
+  const v=parseFloat(document.getElementById('amount-in').value);
+  if(!v||!provider){document.getElementById('amount-out').value='';return;}
+  if(cachedReserveATT===0n||cachedReserveUSDC===0n){return;}
+  try{
+    const pool=new ethers.Contract(currentPair.pool,POOL_ABI,provider);
+    let out;
+    if(directionATTtoUSDC){out=await pool.getAmountOut(ethers.parseUnits(v.toString(),currentPair.decimals),cachedReserveATT,cachedReserveUSDC);document.getElementById('amount-out').value=parseFloat(ethers.formatUnits(out,6)).toFixed(4);}
+    else{out=await pool.getAmountOut(ethers.parseUnits(v.toString(),6),cachedReserveUSDC,cachedReserveATT);document.getElementById('amount-out').value=parseFloat(ethers.formatUnits(out,currentPair.decimals)).toFixed(4);}
+  }catch(e){}
+}
+
+async function ensureApproval(tokenAddr,spender,amount,dec){
+  const c=new ethers.Contract(tokenAddr,ERC20_ABI,signer);
+  const al=await c.allowance(userAddr,spender);
+  if(al<amount){const tx=await c.approve(spender,ethers.parseUnits('999999999',dec));await tx.wait();}
+}
+
+async function doSwap(){
+  if(!signer){openModal();return;}
+  const amtIn=document.getElementById('amount-in').value;
+  if(!amtIn)return;
+  const st=document.getElementById('swap-status'),btn=document.getElementById('swap-btn');
+  try{
+    btn.disabled=true;
+    st.textContent='⏳ Checking approval...';st.classList.add('pending');
+    if(directionATTtoUSDC){await ensureApproval(currentPair.token,currentPair.pool,ethers.parseUnits(amtIn,currentPair.decimals),currentPair.decimals);}
+    else{await ensureApproval(USDC_ADDR,currentPair.pool,ethers.parseUnits(amtIn,6),6);}
+    st.textContent='⏳ Sign swap in wallet...';
+    const pool=new ethers.Contract(currentPair.pool,POOL_ABI,signer);
+    const tx=directionATTtoUSDC?await pool.swapATTforUSDC(ethers.parseUnits(amtIn,currentPair.decimals)):await pool.swapUSDCforATT(ethers.parseUnits(amtIn,6));
+    st.textContent='⏳ Confirming...';
+    await tx.wait();
+    st.classList.remove('pending');st.textContent='✅ Swap successful!';
+    const vol=parseFloat(document.getElementById('amount-out').value)||0;
+    addPoints(userAddr,10+Math.floor(directionATTtoUSDC?vol:parseFloat(amtIn)));
+    document.getElementById('amount-in').value='';document.getElementById('amount-out').value='';
+    loadBalances();await updateReserves();
+  }catch(e){st.classList.remove('pending');st.textContent='❌ '+(e.reason||e.message||'Error');}
+  finally{btn.disabled=false;}
+}
+
+async function doAddLiquidity(){
+  if(!signer){openModal();return;}
+  const att=document.getElementById('liq-att').value,usdc=document.getElementById('liq-usdc').value;
+  if(!att||!usdc)return;
+  const st=document.getElementById('liq-status');
+  try{
+    st.textContent='⏳ Checking approvals...';st.classList.add('pending');
+    await ensureApproval(currentPair.token,currentPair.pool,ethers.parseUnits(att,currentPair.decimals),currentPair.decimals);
+    await ensureApproval(USDC_ADDR,currentPair.pool,ethers.parseUnits(usdc,6),6);
+    st.textContent='⏳ Sign in wallet...';
+    const pool=new ethers.Contract(currentPair.pool,POOL_ABI,signer);
+    const tx=await pool.addLiquidity(ethers.parseUnits(att,currentPair.decimals),ethers.parseUnits(usdc,6));
+    st.textContent='⏳ Confirming...';await tx.wait();
+    st.classList.remove('pending');st.textContent='✅ Liquidity added!';
+    addPoints(userAddr,20);
+    await updateReserves();updateLiqBalances();
+  }catch(e){st.classList.remove('pending');st.textContent='❌ '+(e.reason||e.message||'Error');}
+}
+
+async function doRemoveLiquidity(){
+  if(!signer){openModal();return;}
+  const lp=document.getElementById('liq-remove-amt').value;if(!lp)return;
+  const st=document.getElementById('liq-status');
+  try{
+    st.textContent='⏳ Sign in wallet...';st.classList.add('pending');
+    const pool=new ethers.Contract(currentPair.pool,POOL_ABI,signer);
+    const tx=await pool.removeLiquidity(ethers.parseUnits(lp,18));
+    st.textContent='⏳ Confirming...';await tx.wait();
+    st.classList.remove('pending');st.textContent='✅ Liquidity removed!';
+    loadBalances();await updateReserves();await loadLPBalance();
+  }catch(e){st.classList.remove('pending');st.textContent='❌ '+(e.reason||e.message||'Error');}
+}
+
+function calcLiqFromATT(){
+  const a=parseFloat(document.getElementById('liq-att').value);
+  if(!a) return;
+  if(cachedReserveATT===0n||cachedReserveUSDC===0n){
+    document.getElementById('liq-rate').textContent='Pool is empty — you set the initial price. Enter USDC amount manually.';
+    return;
+  }
+  const r=parseFloat(ethers.formatUnits(cachedReserveUSDC,6))/parseFloat(ethers.formatUnits(cachedReserveATT,currentPair.decimals));
+  document.getElementById('liq-usdc').value=(a*r).toFixed(6);
+  document.getElementById('liq-rate').textContent=`Rate: 1 ${currentPair.name} = ${r.toFixed(6)} USDC`;
+}
+function calcLiqFromUSDC(){
+  const u=parseFloat(document.getElementById('liq-usdc').value);
+  if(!u) return;
+  if(cachedReserveATT===0n||cachedReserveUSDC===0n){
+    document.getElementById('liq-rate').textContent='Pool is empty — you set the initial price. Enter '+currentPair.name+' amount manually.';
+    return;
+  }
+  const r=parseFloat(ethers.formatUnits(cachedReserveATT,currentPair.decimals))/parseFloat(ethers.formatUnits(cachedReserveUSDC,6));
+  document.getElementById('liq-att').value=(u*r).toFixed(4);
+  document.getElementById('liq-rate').textContent=`Rate: 1 USDC = ${r.toFixed(4)} ${currentPair.name}`;
+}
+async function updateLiqBalances(){if(!signer)return;try{const tok=new ethers.Contract(currentPair.token,ERC20_ABI,provider);const usdc=new ethers.Contract(USDC_ADDR,ERC20_ABI,provider);const tb=await tok.balanceOf(userAddr),ub=await usdc.balanceOf(userAddr);document.getElementById('liq-bal-att').textContent=parseFloat(ethers.formatUnits(tb,currentPair.decimals)).toLocaleString(undefined,{maximumFractionDigits:4})+' '+currentPair.name;document.getElementById('liq-bal-usdc').textContent=parseFloat(ethers.formatUnits(ub,6)).toLocaleString(undefined,{maximumFractionDigits:2})+' USDC';if(cachedReserveATT===0n)document.getElementById('liq-rate').textContent='Pool empty — enter any amounts to set initial price';}catch(e){}}
+async function loadLPBalance(){if(!signer)return;try{const pool=new ethers.Contract(currentPair.pool,POOL_ABI,provider);cachedLPBalance=await pool.balanceOf(userAddr);document.getElementById('liq-bal-lp').textContent=parseFloat(ethers.formatUnits(cachedLPBalance,18)).toFixed(6)+' LP';}catch(e){}}
+async function setRemovePct(p){if(cachedLPBalance===0n)await loadLPBalance();const amt=cachedLPBalance*BigInt(p)/100n;document.getElementById('liq-remove-amt').value=parseFloat(ethers.formatUnits(amt,18)).toFixed(6);calcRemove();}
+async function calcRemove(){const lp=document.getElementById('liq-remove-amt').value;if(!lp||!provider)return;try{const pool=new ethers.Contract(currentPair.pool,POOL_ABI,provider);const ts=await pool.totalSupply();if(ts===0n)return;const lpWei=ethers.parseUnits(lp,18);const ao=lpWei*cachedReserveATT/ts,uo=lpWei*cachedReserveUSDC/ts;document.getElementById('remove-att-out').textContent='≈ '+parseFloat(ethers.formatUnits(ao,currentPair.decimals)).toLocaleString(undefined,{maximumFractionDigits:4})+' '+currentPair.name;document.getElementById('remove-usdc-out').textContent='≈ '+parseFloat(ethers.formatUnits(uo,6)).toLocaleString(undefined,{maximumFractionDigits:4})+' USDC';document.getElementById('remove-preview').style.display='block';}catch(e){}}
+function setLiqTab(t){document.getElementById('liq-panel-add').style.display=t==='add'?'block':'none';document.getElementById('liq-panel-remove').style.display=t==='remove'?'block':'none';document.getElementById('liq-tab-add').className='liq-tab'+(t==='add'?' add-active':'');document.getElementById('liq-tab-remove').className='liq-tab'+(t==='remove'?' rem-active':'');if(t==='remove')loadLPBalance();}
+function setTab(t){['swap','liq'].forEach(x=>{document.getElementById('panel-'+x).style.display=x===t?'block':'none';document.getElementById('tab-'+x).classList.toggle('active',x===t);});if(t==='liq')updateLiqBalances();}
+
+window.addEventListener('load',()=>updateReserves());
+window.ethereum?.on('accountsChanged',()=>location.reload());
+window.ethereum?.on('chainChanged',()=>location.reload());
+</script>
+</body>
+</html>
